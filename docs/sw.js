@@ -1,4 +1,4 @@
-const CACHE_NAME = "katha-p2p-v1";
+const CACHE_NAME = "katha-p2p-v2";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

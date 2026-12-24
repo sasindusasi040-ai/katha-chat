@@ -136,6 +136,7 @@
   function initials(name) {
     const c = String(name || "?").trim();
     if (!c) return "?";
+    if (/^\+?\d/.test(c)) return "#";
     const p = c.split(/\s+/);
     return p.length >= 2 ? (p[0][0] + p[1][0]).toUpperCase() : c.slice(0, 2).toUpperCase();
   }
@@ -319,6 +320,20 @@
     }
   }
 
+  function getIceServers() {
+    const list = [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:global.stun.twilio.com:3478" }
+    ];
+    try {
+      const custom = JSON.parse(localStorage.getItem("katha_turn") || "null");
+      if (custom && custom.urls) list.push(custom);
+    } catch {}
+    return list;
+  }
+
   function initPeer() {
     if (!state.user || typeof Peer === "undefined") return;
     if (state.peer) { try { state.peer.destroy(); } catch {} }
@@ -326,13 +341,8 @@
     const myId = phoneToPeerId(state.user.phone);
     const peer = new Peer(myId, {
       debug: 0,
-      config: {
-        iceServers: [
-          { urls: "stun:stun.l.google.com:19302" },
-          { urls: "stun:stun1.l.google.com:19302" },
-          { urls: "stun:global.stun.twilio.com:3478" }
-        ]
-      }
+      pingInterval: 5000,
+      config: { iceServers: getIceServers(), iceCandidatePoolSize: 4 }
     });
     state.peer = peer;
 
@@ -349,7 +359,7 @@
     peer.on("disconnected", () => {
       state.peerReady = false;
       setNetStatus("offline");
-      setTimeout(() => { if (state.peer && !state.peer.destroyed) try { state.peer.reconnect(); } catch {} }, 2500);
+      setTimeout(() => { if (state.peer && !state.peer.destroyed) try { state.peer.reconnect(); } catch {} }, 2000);
     });
 
     peer.on("error", (err) => {
@@ -358,10 +368,21 @@
         showToast(state.lang === "si"
           ? "මේ අංකය දැනටම වෙන tab/device එකක ඕපන් වෙලා තියෙනවා!"
           : "This phone number is already open in another tab or device.", 4500);
+      } else if (err.type === "network" || err.type === "server-error" || err.type === "socket-error" || err.type === "socket-closed") {
+        state.peerReady = false;
+        setNetStatus("offline");
+        setTimeout(() => { if (state.peer && !state.peer.destroyed) try { state.peer.reconnect(); } catch {} }, 3000);
       } else if (err.type === "peer-unavailable") {
         const match = String(err.message || "").match(/katha-(\d{7,15})/);
         if (match) {
           const ph = "+" + match[1];
+          // Remove dead connection so future retries actually reconnect!
+          const stale = state.conns[ph];
+          if (stale && !stale.open) {
+            clearTimeout(stale._connectTimer);
+            try { stale.close(); } catch {}
+            delete state.conns[ph];
+          }
           if (state.contacts[ph]) {
             state.contacts[ph].online = false;
             renderChatList();
@@ -376,7 +397,7 @@
     });
 
     clearInterval(state.retryTimer);
-    state.retryTimer = setInterval(syncAllContacts, 9000);
+    state.retryTimer = setInterval(syncAllContacts, 4500);
   }
 
   function ensureContact(phone, partial = {}) {
@@ -406,7 +427,13 @@
     if (!state.peerReady || !state.peer || phone === state.user.phone) return null;
     const existing = state.conns[phone];
     if (existing && existing.open) return existing;
-    if (existing && !existing.open) return existing;
+    if (existing) {
+      // Allow pending connection up to 6s before replacing stale handle
+      if (Date.now() - (existing._createdAt || 0) < 6000) return existing;
+      clearTimeout(existing._connectTimer);
+      try { existing.close(); } catch {}
+      delete state.conns[phone];
+    }
     try {
       const conn = state.peer.connect(phoneToPeerId(phone), { reliable: true, serialization: "json" });
       attachDataConn(conn, phone);
@@ -419,9 +446,38 @@
   function attachDataConn(conn, knownPhone = null) {
     const phone = knownPhone || peerIdToPhone(conn.peer);
     if (!phone) return;
+    const prev = state.conns[phone];
+    if (prev && prev !== conn && !prev.open) {
+      clearTimeout(prev._connectTimer);
+      try { prev.close(); } catch {}
+    }
+    conn._createdAt = Date.now();
+    conn._lastSeenAt = Date.now();
     state.conns[phone] = conn;
 
+    // Clear stuck non-open connection after 7s so retries never deadlock
+    conn._connectTimer = setTimeout(() => {
+      if (!conn.open && state.conns[phone] === conn) {
+        try { conn.close(); } catch {}
+        delete state.conns[phone];
+      }
+    }, 7000);
+
+    const markOffline = () => {
+      clearTimeout(conn._connectTimer);
+      if (state.conns[phone] === conn) delete state.conns[phone];
+      if (state.contacts[phone]) {
+        state.contacts[phone].online = false;
+        state.contacts[phone].last_seen = Date.now();
+        saveAll();
+        renderChatList();
+        if (state.activePhone === phone) renderActiveHeader();
+      }
+    };
+
     conn.on("open", () => {
+      clearTimeout(conn._connectTimer);
+      conn._lastSeenAt = Date.now();
       ensureContact(phone, { online: true, last_seen: Date.now() });
       sendRaw(phone, { type: "hello", user: publicMe() });
       flushPendingMessages(phone);
@@ -431,20 +487,18 @@
     });
 
     conn.on("data", (data) => {
+      conn._lastSeenAt = Date.now();
       if (!data || typeof data !== "object") return;
+      if (data.type === "ping") { sendRaw(phone, { type: "pong" }); return; }
+      if (data.type === "pong") {
+        ensureContact(phone, { online: true, last_seen: Date.now() });
+        return;
+      }
       handlePeerData(phone, data);
     });
 
-    conn.on("close", () => {
-      if (state.conns[phone] === conn) delete state.conns[phone];
-      if (state.contacts[phone]) {
-        state.contacts[phone].online = false;
-        state.contacts[phone].last_seen = Date.now();
-        saveAll();
-        renderChatList();
-        if (state.activePhone === phone) renderActiveHeader();
-      }
-    });
+    conn.on("error", markOffline);
+    conn.on("close", markOffline);
   }
 
   function publicMe() {
@@ -469,11 +523,22 @@
     if (!state.peerReady) return;
     Object.keys(state.contacts).forEach((ph) => {
       if (ph === state.user.phone) return;
+      const conn = state.conns[ph];
       const hasPending = (state.messages[ph] || []).some((m) => m.from === state.user.phone && m.status === "pending");
-      if (hasPending || state.activePhone === ph) {
-        const conn = state.conns[ph];
-        if (!conn || !conn.open) connectToPeer(ph);
-        else if (hasPending) flushPendingMessages(ph);
+      if (conn && conn.open) {
+        if (Date.now() - (conn._lastSeenAt || 0) > 25000) {
+          try { conn.close(); } catch {}
+          delete state.conns[ph];
+          if (state.contacts[ph]) state.contacts[ph].online = false;
+          renderChatList();
+          if (state.activePhone === ph) renderActiveHeader();
+          connectToPeer(ph);
+        } else {
+          sendRaw(ph, { type: "ping" });
+          if (hasPending) flushPendingMessages(ph);
+        }
+      } else if (hasPending || state.activePhone === ph || state.contacts[ph]?.online) {
+        connectToPeer(ph);
       }
     });
   }
@@ -1317,7 +1382,39 @@
     $("local-video").classList.toggle("hidden", callType !== "video");
   }
 
+  function unlockRemoteAudio() {
+    const a = $("remote-audio");
+    const v = $("remote-video");
+    if (a) { a.muted = false; a.volume = 1.0; a.play().catch(() => {}); }
+    if (v) { v.muted = false; v.volume = 1.0; v.play().catch(() => {}); }
+  }
+
+  function getCallMedia(callType) {
+    return navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      video: callType === "video" ? { facingMode: "user" } : false,
+    });
+  }
+
   function bindMediaCallStream(mediaCall) {
+    if (mediaCall.peerConnection) {
+      mediaCall.peerConnection.addEventListener("iceconnectionstatechange", () => {
+        if (!state.call || state.call.mediaCall !== mediaCall) return;
+        const st = mediaCall.peerConnection.iceConnectionState;
+        if (st === "failed") {
+          $("call-status-text").textContent = state.lang === "si"
+            ? "Network එකෙන් කෝල් audio block වුණා (Wi-Fi try කරන්න)"
+            : "Network blocked direct call audio (try same Wi-Fi)";
+          showToast(state.lang === "si"
+            ? "Mobile data CGNAT නිසා audio block වුණා — Wi-Fi එකකට connect කරලා try කරන්න!"
+            : "Mobile data NAT blocked direct P2P audio. Try Wi-Fi!", 5000);
+        }
+      });
+    }
     mediaCall.on("stream", (remoteStream) => {
       if (!state.call || state.call.mediaCall !== mediaCall) return;
       stopRing();
@@ -1326,17 +1423,33 @@
       $("call-avatar-wrap").classList.remove("ringing");
       $("call-incoming-actions").classList.add("hidden");
       $("call-active-actions").classList.remove("hidden");
+      const audioEl = $("remote-audio");
+      const videoEl = $("remote-video");
       if (state.call.type === "video") {
-        $("remote-video").srcObject = remoteStream;
+        videoEl.srcObject = remoteStream;
+        videoEl.muted = false;
+        videoEl.volume = 1.0;
+        videoEl.play().catch(() => {});
         $("call-overlay").classList.add("video-active");
       } else {
-        $("remote-audio").srcObject = remoteStream;
+        audioEl.srcObject = remoteStream;
+        audioEl.muted = false;
+        audioEl.volume = 1.0;
+        audioEl.play().catch(() => {
+          showToast(state.lang === "si" ? "Audio play වෙන්න screen එක tap කරන්න!" : "Tap screen to enable call audio", 4000);
+          document.addEventListener("click", () => audioEl.play().catch(() => {}), { once: true });
+        });
       }
       clearInterval(state.call.timerInt);
       $("call-status-text").textContent = "0:00";
       state.call.timerInt = setInterval(() => {
         if (state.call) $("call-status-text").textContent = fmtDur((Date.now() - state.call.startedAt) / 1000);
       }, 500);
+    });
+    mediaCall.on("error", () => {
+      if (state.call && state.call.mediaCall === mediaCall) {
+        endCallUIWithStatus(t("callEnded"));
+      }
     });
     mediaCall.on("close", () => {
       if (state.call && state.call.mediaCall === mediaCall) {
@@ -1350,12 +1463,13 @@
   async function startCall(phone, callType = "audio") {
     if (state.call || !state.peerReady) { if (!state.peerReady) showToast("Connecting..."); return; }
     if (!navigator.mediaDevices?.getUserMedia) { showToast(callType === "video" ? t("errorCam") : t("errorMic")); return; }
+    unlockRemoteAudio();
     const peerObj = ensureContact(phone);
     const callId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     state.call = { id: callId, peerPhone: phone, peerObj, type: callType, direction: "outgoing", state: "calling", mediaCall: null, localStream: null, timerInt: null, startedAt: 0, facingMode: "user", muted: false, camOff: false };
     showCallOverlay(peerObj, callType, t("callCalling"), "outgoing");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: callType === "video" ? { facingMode: "user" } : false });
+      const stream = await getCallMedia(callType);
       if (!state.call || state.call.id !== callId) { stream.getTracks().forEach((tr) => tr.stop()); return; }
       state.call.localStream = stream;
       if (callType === "video") $("local-video").srcObject = stream;
@@ -1383,11 +1497,12 @@
   async function acceptIncomingCall() {
     const c = state.call; if (!c?.mediaCall) return;
     stopRing();
+    unlockRemoteAudio();
     $("call-status-text").textContent = t("callConnecting");
     $("call-incoming-actions").classList.add("hidden");
     $("call-active-actions").classList.remove("hidden");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: c.type === "video" ? { facingMode: "user" } : false });
+      const stream = await getCallMedia(c.type);
       c.localStream = stream;
       if (c.type === "video") $("local-video").srcObject = stream;
       bindMediaCallStream(c.mediaCall);
