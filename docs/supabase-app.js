@@ -962,22 +962,37 @@
   }
 
   // ==================== WEBRTC VOICE & VIDEO CALLS (SUPABASE SIGNALING!) ====================
+  const TURN_USER = "e089ef857f338cfcb7ef3bef";
+  const TURN_PASS = "zJFXdu90jBubipE8";
+
   function getIceServers() {
     const servers = [
-      { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun2.l.google.com:19302"] },
-      { urls: ["stun:global.stun.twilio.com:3478"] }
+      { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+      { urls: "stun:global.relay.metered.ca:80" },
+      { urls: "turn:global.relay.metered.ca:80", username: TURN_USER, credential: TURN_PASS },
+      { urls: "turn:global.relay.metered.ca:443", username: TURN_USER, credential: TURN_PASS },
+      { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: TURN_USER, credential: TURN_PASS },
+      { urls: "turn:global.relay.metered.ca:443?transport=tcp", username: TURN_USER, credential: TURN_PASS },
+      { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: TURN_USER, credential: TURN_PASS }
     ];
     try {
       const custom = JSON.parse(localStorage.getItem("katha_turn") || "null");
       if (custom && custom.urls) servers.push(custom);
     } catch {}
-    return { iceServers: servers, iceCandidatePoolSize: 4 };
+    return { iceServers: servers, iceCandidatePoolSize: 6 };
   }
 
   function unlockAudio() {
-    const a = $("remote-audio"), v = $("remote-video");
-    if (a) { a.muted = false; a.volume = 1.0; a.play().catch(() => {}); }
-    if (v) { v.muted = false; v.volume = 1.0; v.play().catch(() => {}); }
+    try {
+      const ctx = getAudioCtx();
+      if (ctx) {
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+      }
+    } catch {}
   }
 
   function getCallMedia(callType) {
@@ -1022,30 +1037,47 @@
     callObj.remoteStream = new MediaStream();
 
     pc.ontrack = (ev) => {
-      ev.streams[0].getTracks().forEach((tr) => callObj.remoteStream.addTrack(tr));
+      const tracks = ev.streams && ev.streams[0] ? ev.streams[0].getTracks() : [ev.track];
+      tracks.forEach((tr) => {
+        if (!callObj.remoteStream.getTracks().some((t) => t.id === tr.id)) {
+          callObj.remoteStream.addTrack(tr);
+        }
+      });
       const a = $("remote-audio"), v = $("remote-video");
       if (callObj.type === "video") {
-        v.srcObject = callObj.remoteStream; v.muted = false; v.volume = 1.0; v.play().catch(() => {});
+        v.srcObject = callObj.remoteStream;
+        v.muted = false;
+        v.volume = 1.0;
+        v.play().catch(() => document.addEventListener("click", () => v.play().catch(() => {}), { once: true }));
         $("call-overlay").classList.add("video-active");
       } else {
-        a.srcObject = callObj.remoteStream; a.muted = false; a.volume = 1.0;
-        a.play().catch(() => document.addEventListener("click", () => a.play().catch(() => {}), { once: true }));
+        a.srcObject = callObj.remoteStream;
+        a.muted = false;
+        a.volume = 1.0;
+        a.play().catch(() => {
+          showToast(state.lang === "si" ? "සද්දේ ඇහෙන්න screen එක tap කරන්න!" : "Tap screen to enable call audio", 4000);
+          document.addEventListener("click", () => a.play().catch(() => {}), { once: true });
+        });
       }
     };
     pc.onicecandidate = (ev) => {
       if (ev.candidate && state.call?.id === callObj.id)
         sendSignal(callObj.peerId, callObj.id, "ice", callObj.type, { candidate: ev.candidate.toJSON() });
     };
-    pc.oniceconnectionstatechange = () => {
+    const onConnChange = () => {
       if (!state.call || state.call.id !== callObj.id) return;
-      const st = pc.iceConnectionState;
-      if (st === "connected" || st === "completed") markCallConnected();
-      else if (st === "failed") {
+      const iceSt = pc.iceConnectionState;
+      const st = pc.connectionState;
+      if (iceSt === "connected" || iceSt === "completed" || st === "connected") {
+        markCallConnected();
+      } else if (iceSt === "failed" || st === "failed") {
         $("call-status-text").textContent = state.lang === "si"
-          ? "Mobile data firewall නිසා audio block වුණා — Metered free TURN key දාන්න"
-          : "Network blocked direct audio (add free Metered TURN server)";
+          ? "කෝල් සම්බන්ධය බිඳවැටුණා — නැවත try කරන්න"
+          : "Call connection failed — please retry";
       }
     };
+    pc.oniceconnectionstatechange = onConnChange;
+    pc.onconnectionstatechange = onConnChange;
     return pc;
   }
 
@@ -1089,8 +1121,8 @@
   }
 
   async function handleIncomingSignal(sig) {
-    // Ignore stale signals older than 45 seconds
-    if (Date.now() - new Date(sig.created_at).getTime() > 45000) return;
+    // Only skip very old offers; never drop live answer/ice/end even with phone clock skew
+    if (sig.kind === "offer" && Date.now() - new Date(sig.created_at).getTime() > 90000) return;
 
     if (sig.kind === "offer") {
       if (state.call) { sendSignal(sig.from_id, sig.call_id, "busy", sig.call_type); return; }
