@@ -1,3 +1,13 @@
+---
+title: Katha Chat
+emoji: 💬
+colorFrom: green
+colorTo: teal
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Katha · කතා (Real-Time WhatsApp-Style Chat & Calling App)
 
 A sleek, mobile-first, installable (PWA) WhatsApp-inspired messaging & WebRTC voice/video calling web app built with **Python (`aiohttp`) + SQLite + WebSockets + WebRTC**.
@@ -12,31 +22,18 @@ A sleek, mobile-first, installable (PWA) WhatsApp-inspired messaging & WebRTC vo
 
 ---
 
-## Run Locally (Windows PowerShell)
-
+## Run Locally (Windows)
+Double-click **`start.bat`** or run:
 ```powershell
-cd C:\Users\sasindu\.gemini\antigravity\scratch\katha-chat
 pip install -r requirements.txt
 python server.py
 ```
+Open **`http://localhost:8080`**.
 
-Open **`http://localhost:8080`** in two browser tabs (or normal + incognito window), register two different phone numbers (e.g. `0771111111` and `0772222222`), look up the other number, and test messaging, voice notes, photos, and calls!
-
----
-
-## Deploy Online (Free) So Friends Anywhere in the World Can Use It
-
-1. Push this folder to a **GitHub** repository.
-2. Go to [Render.com](https://render.com) (free account) → **New +** → **Web Service** (or Blueprint — `render.yaml` is already included!).
-3. Select your GitHub repo. Render automatically detects `pip install -r requirements.txt` and `python server.py`.
-4. Render gives you a free **HTTPS** URL (e.g. `https://katha-chat.onrender.com`). **HTTPS is required on phones for camera/mic WebRTC calls and PWA installation.**
-5. Share that link with friends anywhere in the world!
-
-### Optional: Better Voice/Video Calls Across Strict Mobile Networks (TURN)
-For reliable WebRTC calls across mobile data (4G/5G symmetric NAT), add a free TURN credential (e.g. from Metered.ca or Cloudflare Calls) as environment variables on Render:
-- `TURN_URL` (e.g. `turn:global.relay.metered.ca:80,turns:global.relay.metered.ca:443`)
-- `TURN_USERNAME`
-- `TURN_CREDENTIAL`
-
-### Optional: Real SMS OTP Verification
-The app currently uses phone number + password/PIN (scrypt hashed) so it works immediately with zero paid SMS keys. If you later publish it publicly, you can integrate **Firebase Phone Auth** or **Twilio Verify** into `/api/auth/register`.
+## Free Hosting (No Credit Card!) — Hugging Face Spaces
+1. Create a free account at [huggingface.co](https://huggingface.co) (no card required).
+2. Click **Spaces → + New Space**.
+3. Name: `katha-chat`, SDK: **Docker** (Blank), Hardware: **CPU basic (Free)**, Visibility: **Public** → **Create Space**.
+4. In the Space's **Files** tab → **Add file → Upload files**, drag-and-drop all files from `C:\Users\sasindu\Desktop\w` (exclude `katha.db`).
+5. Once it shows **Running**, your live HTTPS link is **`https://<your-username>-katha-chat.hf.space`**!
+   (Use the direct `.hf.space` URL for installing the PWA and making phone mic/camera WebRTC calls!)
