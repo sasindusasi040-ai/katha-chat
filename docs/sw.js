@@ -1,10 +1,10 @@
-const CACHE_NAME = "katha-p2p-v3";
+const CACHE_NAME = "katha-cloud-v1";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./i18n.js",
-  "./p2p-app.js",
+  "./supabase-app.js",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
