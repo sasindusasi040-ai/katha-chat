@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="si" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#008069" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Katha · කතා</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Auth Screen -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-bg-band"></div>
+    <div class="auth-card">
+      <div class="auth-top-row">
+        <div class="brand-lockup">
+          <img src="/icons/icon-192.png" alt="Katha" class="brand-logo" />
+          <div>
+            <h1 class="brand-title">Katha <span class="sinhala-badge">කතා</span></h1>
+            <p class="brand-tagline" data-i18n="tagline">ලෝකයේ ඕනෙම තැනක ඉන්න යාළුවෝ එක්ක මැසේජ්, වොයිස් නෝට් & කෝල්.</p>
+          </div>
+        </div>
+        <button id="auth-lang-toggle" class="pill-btn" type="button" title="Switch language">EN</button>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-mode="login" data-i18n="login">ඇතුළු වන්න</button>
+        <button type="button" class="auth-tab" data-auth-mode="register" data-i18n="register">ගිණුමක් සාදන්න</button>
+      </div>
+
+      <form id="auth-form" autocomplete="on">
+        <div class="field-group">
+          <label for="auth-phone" data-i18n="phoneLabel">දුරකථන අංකය</label>
+          <div class="phone-input-row">
+            <select id="auth-country" aria-label="Country code">
+              <option value="+94" selected>🇱🇰 +94</option>
+              <option value="+44">🇬🇧 +44</option>
+              <option value="+1">🇺🇸 +1</option>
+              <option value="+91">🇮🇳 +91</option>
+              <option value="+971">🇦🇪 +971</option>
+              <option value="+61">🇦🇺 +61</option>
+              <option value="+81">🇯🇵 +81</option>
+              <option value="+82">🇰🇷 +82</option>
+              <option value="+65">🇸🇬 +65</option>
+              <option value="+49">🇩🇪 +49</option>
+              <option value="+39">🇮🇹 +39</option>
+              <option value="+33">🇫🇷 +33</option>
+            </select>
+            <input id="auth-phone" type="tel" required data-i18n-placeholder="phonePlaceholder" placeholder="077 123 4567" />
+          </div>
+        </div>
+
+        <div id="auth-name-group" class="field-group hidden">
+          <label for="auth-name" data-i18n="nameLabel">ඔයාගේ නම</label>
+          <input id="auth-name" type="text" maxlength="60" data-i18n-placeholder="namePlaceholder" placeholder="උදා: කසුන් පෙරේරා" />
+        </div>
+
+        <div class="field-group">
+          <label for="auth-password" data-i18n="passwordLabel">මුරපදය / PIN</label>
+          <div class="password-wrap">
+            <input id="auth-password" type="password" required minlength="4" data-i18n-placeholder="passwordPlaceholder" placeholder="අවම වශයෙන් අකුරු 4ක්" />
+            <button type="button" id="toggle-pw-btn" class="icon-btn-sm" aria-label="Show password">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="auth-error" class="form-error hidden" role="alert"></div>
+
+        <button id="auth-submit" type="submit" class="primary-btn full-width" data-i18n="submitLogin">ඇතුළු වන්න</button>
+      </form>
+
+      <p class="auth-footnote" data-i18n="authNote">
+        ඔයාගේ යාළුවොත් තමන්ගේ දුරකථන අංකයෙන් Katha වලට ඇතුළු වුණාම කෙලින්ම චැට් & කෝල් කරන්න පුළුවන්.
+      </p>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="conn-banner" class="conn-banner hidden" data-i18n="reconnecting">නැවත සම්බන්ධ වෙමින්...</div>
+
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <button id="open-settings-btn" class="me-trigger" type="button" title="Profile & Settings">
+          <div id="me-avatar" class="avatar sm"></div>
+          <span class="me-brand">Katha</span>
+        </button>
+        <div class="header-actions">
+          <button id="header-lang-btn" class="pill-btn sm" type="button" title="Language">EN</button>
+          <button id="header-theme-btn" class="icon-btn" type="button" title="Theme">
+            <svg id="theme-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          </button>
+          <button id="new-group-btn" class="icon-btn" type="button" title="New Group">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </button>
+          <button id="new-chat-btn" class="icon-btn" type="button" title="New Chat">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="sidebar-search">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="sidebar-search-input" type="text" data-i18n-placeholder="searchChats" placeholder="චැට් හෝ නොම්මරය සොයන්න..." />
+        </div>
+      </div>
+
+      <nav class="sidebar-tabs" role="tablist">
+        <button type="button" class="side-tab active" data-side-tab="chats">
+          <span data-i18n="chatsTab">චැට්</span>
+          <span id="total-unread-badge" class="badge hidden">0</span>
+        </button>
+        <button type="button" class="side-tab" data-side-tab="calls" data-i18n="callsTab">කෝල්</button>
+      </nav>
+
+      <div id="chat-list" class="scroll-list"></div>
+      <div id="call-list" class="scroll-list hidden"></div>
+
+      <button id="fab-new-chat" class="fab-btn" type="button" title="New Chat">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </aside>
+
+    <!-- Main Chat Pane -->
+    <main class="chat-pane">
+      <!-- Empty Welcome State -->
+      <section id="welcome-view" class="welcome-view">
+        <div class="welcome-inner">
+          <img src="/icons/icon-192.png" alt="Katha" class="welcome-logo" />
+          <h2 data-i18n="welcomeTitle">Katha · කතා වෙත සාදරයෙන් පිළිගනිමු</h2>
+          <p data-i18n="welcomeDesc">යාළුවෙක්ගේ දුරකථන අංකය ගහලා සොයන්න. රියල්-ටයිම් මැසේජ්, ෆොටෝ, වොයිස් නෝට්, ගෲප් චැට් සහ Voice/Video කෝල් ඔක්කොම මෙතනින්!</p>
+          <div class="welcome-phone-pill">
+            <span data-i18n="welcomeBadge">ඔබේ අංකය:</span>
+            <strong id="welcome-my-phone"></strong>
+          </div>
+          <div class="welcome-btns">
+            <button id="welcome-start-btn" class="primary-btn" type="button" data-i18n="startChatBtn">නොම්මරයකින් චැට් අරඹන්න</button>
+            <button id="welcome-invite-btn" class="secondary-btn" type="button" data-i18n="shareMyLink">මගේ Katha ලින්ක් එක කොපි කරන්න</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Conversation -->
+      <section id="active-chat" class="active-chat hidden">
+        <header class="chat-header">
+          <button id="mobile-back-btn" class="icon-btn mobile-only" type="button" aria-label="Back">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          </button>
+          <button id="chat-header-info" class="chat-header-info" type="button">
+            <div id="chat-avatar" class="avatar md"></div>
+            <div class="chat-header-meta">
+              <div id="chat-title" class="chat-title"></div>
+              <div id="chat-subtitle" class="chat-subtitle"></div>
+            </div>
+          </button>
+          <div class="header-actions">
+            <button id="chat-video-call-btn" class="icon-btn" type="button" title="Video Call">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+            </button>
+            <button id="chat-audio-call-btn" class="icon-btn" type="button" title="Voice Call">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            </button>
+            <button id="chat-search-btn" class="icon-btn" type="button" title="Search in chat">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div id="in-chat-search" class="in-chat-search hidden">
+          <input id="in-chat-search-input" type="text" data-i18n-placeholder="searchInChat" placeholder="මෙම චැට් එකේ සොයන්න..." />
+          <span id="in-chat-search-count" class="search-count"></span>
+          <button id="in-chat-search-close" class="icon-btn-sm" type="button">✕</button>
+        </div>
+
+        <div id="messages-wrap" class="messages-wrap">
+          <div class="chat-wallpaper"></div>
+          <div id="messages-list" class="messages-list"></div>
+          <button id="scroll-bottom-btn" class="scroll-bottom-btn hidden" type="button" aria-label="Scroll to bottom">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+
+        <!-- Reply / Edit Preview Strip -->
+        <div id="composer-strip" class="composer-strip hidden">
+          <div class="strip-accent"></div>
+          <div class="strip-content">
+            <div id="strip-title" class="strip-title"></div>
+            <div id="strip-body" class="strip-body"></div>
+          </div>
+          <button id="strip-close-btn" class="icon-btn-sm" type="button">✕</button>
+        </div>
+
+        <!-- Emoji Drawer -->
+        <div id="emoji-drawer" class="emoji-drawer hidden"></div>
+
+        <!-- Composer -->
+        <footer class="composer">
+          <div id="composer-normal" class="composer-row">
+            <button id="emoji-btn" class="icon-btn" type="button" title="Emoji">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            </button>
+            <button id="attach-btn" class="icon-btn" type="button" title="Attach Photo">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <input id="photo-input" type="file" accept="image/*" class="hidden" />
+            <div class="input-pill">
+              <textarea id="message-input" rows="1" maxlength="4000" data-i18n-placeholder="typeMessage" placeholder="පණිවිඩයක් ලියන්න..."></textarea>
+            </div>
+            <button id="mic-send-btn" class="send-circle-btn" type="button" aria-label="Voice note or Send">
+              <svg id="mic-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              <svg id="send-icon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+          </div>
+
+          <!-- Voice Recording Bar -->
+          <div id="composer-recording" class="composer-row recording-bar hidden">
+            <button id="rec-cancel-btn" class="icon-btn danger" type="button" title="Cancel">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            </button>
+            <div class="rec-indicator">
+              <span class="rec-dot"></span>
+              <span data-i18n="recording">පටිගත වෙමින්...</span>
+              <strong id="rec-timer">0:00</strong>
+            </div>
+            <button id="rec-send-btn" class="send-circle-btn" type="button" title="Send Voice Note">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+          </div>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: New Chat / Phone Lookup -->
+  <div id="modal-new-chat" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 data-i18n="newChatTitle">අලුත් චැට් එකක්</h3>
+        <button class="icon-btn-sm modal-close" data-close="modal-new-chat" type="button">✕</button>
+      </div>
+      <p class="modal-hint" data-i18n="newChatHint">ලෝකයේ ඕනෙම කෙනෙක්ගේ දුරකථන අංකය ගහලා Katha වල ඉන්නවද බලන්න.</p>
+      <form id="lookup-form" class="inline-form">
+        <select id="lookup-country">
+          <option value="+94" selected>+94</option>
+          <option value="+44">+44</option>
+          <option value="+1">+1</option>
+          <option value="+91">+91</option>
+          <option value="+971">+971</option>
+          <option value="+61">+61</option>
+          <option value="+81">+81</option>
+          <option value="+82">+82</option>
+          <option value="+65">+65</option>
+          <option value="+49">+49</option>
+        </select>
+        <input id="lookup-phone" type="tel" required data-i18n-placeholder="phonePlaceholder" placeholder="077 123 4567" />
+        <button type="submit" class="primary-btn" data-i18n="lookupBtn">සොයන්න</button>
+      </form>
+      <div id="lookup-error" class="form-error hidden"></div>
+      <div id="lookup-result" class="lookup-result hidden"></div>
+    </div>
+  </div>
+
+  <!-- Modal: New Group -->
+  <div id="modal-new-group" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 data-i18n="newGroupTitle">අලුත් ගෲප් එකක්</h3>
+        <button class="icon-btn-sm modal-close" data-close="modal-new-group" type="button">✕</button>
+      </div>
+      <form id="new-group-form">
+        <div class="field-group">
+          <input id="group-title-input" type="text" required maxlength="80" data-i18n-placeholder="groupNamePlaceholder" placeholder="ගෲප් එකේ නම (උදා: යාළුවෝ සෙට්)" />
+        </div>
+        <div class="field-group">
+          <input id="group-desc-input" type="text" maxlength="240" data-i18n-placeholder="groupDescPlaceholder" placeholder="විස්තරය (අත්‍යවශ්‍ය නැත)" />
+        </div>
+        <div class="field-group">
+          <textarea id="group-members-input" rows="2" data-i18n-placeholder="groupMembersPlaceholder" placeholder="යාළුවන්ගේ අංක කොමාවෙන් වෙන්කර ලියන්න"></textarea>
+        </div>
+        <div id="group-error" class="form-error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn modal-close" data-close="modal-new-group" data-i18n="cancel">අවලංගු කරන්න</button>
+          <button type="submit" class="primary-btn" data-i18n="createGroupBtn">ගෲප් එක හදන්න</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Group / Contact Info -->
+  <div id="modal-info" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="info-modal-title" data-i18n="groupInfo">විස්තර</h3>
+        <button class="icon-btn-sm modal-close" data-close="modal-info" type="button">✕</button>
+      </div>
+      <div id="info-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings / Profile -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 data-i18n="profileSettings">ගිණුම & සැකසුම්</h3>
+        <button class="icon-btn-sm modal-close" data-close="modal-settings" type="button">✕</button>
+      </div>
+      <div class="profile-avatar-edit">
+        <div id="settings-avatar" class="avatar xl"></div>
+        <div>
+          <button id="change-avatar-btn" class="secondary-btn sm" type="button">📷 Photo</button>
+          <input id="avatar-file-input" type="file" accept="image/*" class="hidden" />
+          <div id="settings-phone" class="muted-text mt-4"></div>
+        </div>
+      </div>
+      <form id="settings-form">
+        <div class="field-group">
+          <label for="settings-name" data-i18n="nameLabel">ඔයාගේ නම</label>
+          <input id="settings-name" type="text" required maxlength="60" />
+        </div>
+        <div class="field-group">
+          <label for="settings-about" data-i18n="aboutLabel">About / තත්ත්වය</label>
+          <input id="settings-about" type="text" maxlength="160" />
+        </div>
+        <button type="submit" class="primary-btn full-width" data-i18n="save">සුරකින්න</button>
+      </form>
+      <div class="settings-divider"></div>
+      <div class="settings-row">
+        <span data-i18n="languageLabel">භාෂාව</span>
+        <div class="seg-control">
+          <button type="button" class="seg-btn" data-set-lang="si">සිංහල</button>
+          <button type="button" class="seg-btn" data-set-lang="en">English</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <span data-i18n="themeLabel">තේමාව</span>
+        <div class="seg-control">
+          <button type="button" class="seg-btn" data-set-theme="dark" data-i18n="darkMode">Dark</button>
+          <button type="button" class="seg-btn" data-set-theme="light" data-i18n="lightMode">Light</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <span data-i18n="soundEffects">ශබ්ද ප්‍රයෝග</span>
+        <input id="sound-toggle" type="checkbox" class="toggle-switch" checked />
+      </div>
+      <div class="settings-footer-btns">
+        <button id="settings-invite-btn" class="secondary-btn full-width" type="button" data-i18n="shareMyLink">මගේ Katha ලින්ක් එක කොපි කරන්න</button>
+        <button id="pwa-install-btn" class="secondary-btn full-width hidden" type="button" data-i18n="installApp">ෆෝන් එකට App එක Install කරන්න</button>
+        <button id="logout-btn" class="danger-btn full-width" type="button" data-i18n="logout">ඉවත් වන්න (Logout)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Photo Send Preview -->
+  <div id="modal-photo-preview" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 data-i18n="photo">ඡායාරූපය</h3>
+        <button class="icon-btn-sm modal-close" data-close="modal-photo-preview" type="button">✕</button>
+      </div>
+      <img id="photo-preview-img" class="photo-preview-img" alt="Preview" />
+      <form id="photo-send-form">
+        <div class="field-group mt-8">
+          <input id="photo-caption-input" type="text" maxlength="1000" data-i18n-placeholder="captionPlaceholder" placeholder="කැප්ෂන් එකක් ලියන්න..." />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn modal-close" data-close="modal-photo-preview" data-i18n="cancel">අවලංගු කරන්න</button>
+          <button id="photo-send-submit" type="submit" class="primary-btn" data-i18n="sendPhoto">ඡායාරූපය යවන්න</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox -->
+  <div id="lightbox" class="lightbox hidden">
+    <button id="lightbox-close" class="lightbox-close" type="button">✕</button>
+    <img id="lightbox-img" alt="Zoomed photo" />
+  </div>
+
+  <!-- Floating Message Context Menu -->
+  <div id="msg-menu" class="msg-menu hidden">
+    <div id="msg-menu-reacts" class="msg-menu-reacts"></div>
+    <div id="msg-menu-actions" class="msg-menu-actions"></div>
+  </div>
+
+  <!-- Fullscreen WebRTC Voice & Video Call Overlay -->
+  <div id="call-overlay" class="call-overlay hidden">
+    <video id="remote-video" class="remote-video hidden" autoplay playsinline></video>
+    <audio id="remote-audio" autoplay></audio>
+    <video id="local-video" class="local-video hidden" autoplay playsinline muted></video>
+    <div class="call-backdrop"></div>
+    <div class="call-content">
+      <div class="call-top">
+        <div id="call-avatar-wrap" class="call-avatar-pulse">
+          <div id="call-avatar" class="avatar call-xl"></div>
+        </div>
+        <h2 id="call-peer-name" class="call-peer-name"></h2>
+        <div id="call-peer-phone" class="call-peer-phone"></div>
+        <div id="call-status-text" class="call-status-text"></div>
+      </div>
+
+      <!-- Incoming Actions -->
+      <div id="call-incoming-actions" class="call-actions hidden">
+        <button id="call-decline-btn" class="call-btn decline" type="button" aria-label="Decline">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>
+        </button>
+        <button id="call-accept-btn" class="call-btn accept" type="button" aria-label="Accept">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+        </button>
+      </div>
+
+      <!-- Active / Outgoing Actions -->
+      <div id="call-active-actions" class="call-actions hidden">
+        <button id="call-mute-btn" class="call-btn ctrl" type="button" title="Mute">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+        </button>
+        <button id="call-cam-btn" class="call-btn ctrl hidden" type="button" title="Camera">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        </button>
+        <button id="call-flip-btn" class="call-btn ctrl hidden" type="button" title="Switch Camera">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+        </button>
+        <button id="call-end-btn" class="call-btn decline" type="button" title="End Call">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
