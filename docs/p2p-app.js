@@ -435,7 +435,7 @@
       delete state.conns[phone];
     }
     try {
-      const conn = state.peer.connect(phoneToPeerId(phone), { reliable: true, serialization: "json" });
+      const conn = state.peer.connect(phoneToPeerId(phone), { reliable: true });
       attachDataConn(conn, phone);
       return conn;
     } catch {
@@ -446,7 +446,12 @@
   function attachDataConn(conn, knownPhone = null) {
     const phone = knownPhone || peerIdToPhone(conn.peer);
     if (!phone) return;
+    // Prevent simultaneous open collision: keep the already-open conn
     const prev = state.conns[phone];
+    if (prev && prev !== conn && prev.open) {
+      try { conn.close(); } catch {}
+      return;
+    }
     if (prev && prev !== conn && !prev.open) {
       clearTimeout(prev._connectTimer);
       try { prev.close(); } catch {}
@@ -669,7 +674,7 @@
 
       case "call:decline":
         if (state.call && state.call.id === data.call_id) {
-          logCall(phone, state.call.type, "outgoing", "declined", 0);
+          logCallOnce(state.call, "declined", 0);
           endCallUIWithStatus(t("callDeclined"));
         }
         break;
@@ -678,7 +683,7 @@
         if (state.call && state.call.id === data.call_id) {
           const dur = state.call.startedAt ? Math.floor((Date.now() - state.call.startedAt) / 1000) : 0;
           const st = state.call.state === "active" ? "completed" : "missed";
-          logCall(phone, state.call.type, state.call.direction, st, dur);
+          logCallOnce(state.call, st, dur);
           endCallUIWithStatus(t("callEnded"));
         }
         break;
@@ -1400,18 +1405,23 @@
     });
   }
 
+  function logCallOnce(callObj, status, durationSec) {
+    if (!callObj || callObj.logged) return;
+    callObj.logged = true;
+    logCall(callObj.peerPhone, callObj.type, callObj.direction, status, durationSec);
+  }
+
   function bindMediaCallStream(mediaCall) {
     if (mediaCall.peerConnection) {
       mediaCall.peerConnection.addEventListener("iceconnectionstatechange", () => {
         if (!state.call || state.call.mediaCall !== mediaCall) return;
         const st = mediaCall.peerConnection.iceConnectionState;
-        if (st === "failed") {
+        if (st === "connected" || st === "completed") {
+          $("call-status-text").textContent = fmtDur((Date.now() - (state.call.startedAt || Date.now())) / 1000);
+        } else if (st === "failed" || st === "disconnected") {
           $("call-status-text").textContent = state.lang === "si"
-            ? "Network එකෙන් කෝල් audio block වුණා (Wi-Fi try කරන්න)"
-            : "Network blocked direct call audio (try same Wi-Fi)";
-          showToast(state.lang === "si"
-            ? "Mobile data CGNAT නිසා audio block වුණා — Wi-Fi එකකට connect කරලා try කරන්න!"
-            : "Mobile data NAT blocked direct P2P audio. Try Wi-Fi!", 5000);
+            ? "Network එකෙන් audio block වුණා (TURN relay ඕනේ)"
+            : "Network blocked direct audio (needs TURN relay)";
         }
       });
     }
@@ -1448,13 +1458,14 @@
     });
     mediaCall.on("error", () => {
       if (state.call && state.call.mediaCall === mediaCall) {
+        logCallOnce(state.call, "missed", 0);
         endCallUIWithStatus(t("callEnded"));
       }
     });
     mediaCall.on("close", () => {
       if (state.call && state.call.mediaCall === mediaCall) {
         const dur = state.call.startedAt ? Math.floor((Date.now() - state.call.startedAt) / 1000) : 0;
-        logCall(state.call.peerPhone, state.call.type, state.call.direction, state.call.state === "active" ? "completed" : "missed", dur);
+        logCallOnce(state.call, state.call.state === "active" ? "completed" : "missed", dur);
         endCallUIWithStatus(t("callEnded"));
       }
     });
@@ -1516,7 +1527,7 @@
   function declineCall() {
     if (!state.call) return;
     sendRaw(state.call.peerPhone, { type: "call:decline", call_id: state.call.id });
-    logCall(state.call.peerPhone, state.call.type, "incoming", "declined", 0);
+    logCallOnce(state.call, "declined", 0);
     try { state.call.mediaCall?.close(); } catch {}
     cleanupCallUI();
   }
@@ -1527,7 +1538,7 @@
     const dur = c.startedAt ? Math.floor((Date.now() - c.startedAt) / 1000) : 0;
     const st = c.state === "active" ? "completed" : "missed";
     sendRaw(c.peerPhone, { type: "call:end", call_id: c.id });
-    logCall(c.peerPhone, c.type, c.direction, st, dur);
+    logCallOnce(c, st, dur);
     try { c.mediaCall?.close(); } catch {}
     cleanupCallUI();
   }
