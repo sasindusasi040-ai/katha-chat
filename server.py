@@ -97,7 +97,7 @@ async def security_headers_middleware(request: web.Request, handler):
         resp = ex
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self' https://huggingface.co https://*.hf.space")
     return resp
 
 
