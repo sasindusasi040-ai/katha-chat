@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: katha-chat
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: KATHA_DB_PATH
+        value: katha.db
+      - key: KATHA_UPLOAD_DIR
+        value: uploads
