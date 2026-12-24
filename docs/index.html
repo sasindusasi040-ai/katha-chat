@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#008069" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="Katha (කතා) — Free real-time messaging, voice notes, photos, and audio/video calls with friends worldwide." />
+  <meta name="description" content="Katha (කතා) — Real-time messaging, voice notes, photos, and audio/video calls with friends worldwide." />
   <title>Katha · කතා</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Auth / Setup Screen -->
+  <!-- Auth Screen -->
   <div id="auth-screen" class="auth-screen">
     <div class="auth-bg-band"></div>
     <div class="auth-card">
@@ -26,10 +26,15 @@
           <img src="./icons/icon-192.png" alt="Katha" class="brand-logo" />
           <div>
             <h1 class="brand-title">Katha <span class="sinhala-badge">කතා</span></h1>
-            <p class="brand-tagline" data-i18n="tagline">ලෝකයේ ඕනෙම තැනක ඉන්න යාළුවෝ එක්ක මැසේජ්, වොයිස් නෝට් & කෝල්.</p>
+            <p class="brand-tagline" data-i18n="tagline">ලෝකයේ ඕනෙම තැනක ඉන්න යාළුවෝ එක්ක මැසේජ්, වොයිස් නෝට් &amp; කෝල්.</p>
           </div>
         </div>
         <button id="auth-lang-toggle" class="pill-btn" type="button">EN</button>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-mode="login" data-i18n="login">ඇතුළු වන්න</button>
+        <button type="button" class="auth-tab" data-auth-mode="register" data-i18n="register">ගිණුමක් සාදන්න</button>
       </div>
 
       <form id="auth-form" autocomplete="on">
@@ -54,18 +59,28 @@
           </div>
         </div>
 
-        <div class="field-group">
+        <div id="auth-name-group" class="field-group hidden">
           <label for="auth-name" data-i18n="nameLabel">ඔයාගේ නම</label>
-          <input id="auth-name" type="text" required maxlength="60" data-i18n-placeholder="namePlaceholder" placeholder="උදා: කසුන් පෙරේරා" />
+          <input id="auth-name" type="text" maxlength="60" data-i18n-placeholder="namePlaceholder" placeholder="උදා: කසුන් පෙරේරා" />
+        </div>
+
+        <div class="field-group">
+          <label for="auth-password" data-i18n="passwordLabel">මුරපදය / PIN</label>
+          <div class="password-wrap">
+            <input id="auth-password" type="password" required minlength="6" placeholder="අවම වශයෙන් අකුරු 6ක්" />
+            <button type="button" id="toggle-pw-btn" class="icon-btn-sm" aria-label="Show password">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
         </div>
 
         <div id="auth-error" class="form-error hidden" role="alert"></div>
 
-        <button id="auth-submit" type="submit" class="primary-btn full-width" data-i18n="submitRegister">පටන් ගන්න</button>
+        <button id="auth-submit" type="submit" class="primary-btn full-width" data-i18n="submitLogin">ඇතුළු වන්න</button>
       </form>
 
-      <p class="auth-footnote" id="p2p-auth-note">
-        ⚡ Free Direct P2P (Card / Server ඕනෙ නැහැ!) — යාළුවොත් මේ ලින්ක් එක ඕපන් කරලා තමන්ගේ අංකයෙන් ආවම කෙලින්ම චැට්, වොයිස් නෝට්, ෆොටෝ &amp; Voice/Video කෝල් කරන්න පුළුවන්.
+      <p class="auth-footnote" id="cloud-auth-note">
+        ☁️ Cloud Realtime — යාළුවා Offline හිටියත් මැසේජ් save වෙලා එයා ආපු ගමන් යනවා!
       </p>
     </div>
   </div>
@@ -79,9 +94,9 @@
       <header class="sidebar-header">
         <button id="open-settings-btn" class="me-trigger" type="button" title="Profile & Settings">
           <div id="me-avatar" class="avatar sm"></div>
-          <div>
+          <div style="text-align:left;line-height:1.18;">
             <div class="me-brand">Katha</div>
-            <div id="net-status" style="font-size:10.5px;color:var(--accent);font-weight:600;line-height:1;">● Online</div>
+            <div id="net-status" style="font-size:10.5px;color:var(--accent);font-weight:600;margin-top:2px;">● Connecting...</div>
           </div>
         </button>
         <div class="header-actions">
@@ -223,34 +238,29 @@
     </main>
   </div>
 
-  <!-- Modal: New Chat by Phone Number -->
+  <!-- Modal: New Chat / Phone Lookup -->
   <div id="modal-new-chat" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
         <h3 data-i18n="newChatTitle">අලුත් චැට් එකක්</h3>
         <button class="icon-btn-sm modal-close" data-close="modal-new-chat" type="button">✕</button>
       </div>
-      <p class="modal-hint" data-i18n="newChatHint">යාළුවෙක්ගේ දුරකථන අංකය ගහලා චැට් හෝ කෝල් පටන් ගන්න.</p>
-      <form id="lookup-form">
-        <div class="inline-form">
-          <select id="lookup-country">
-            <option value="+94" selected>+94</option>
-            <option value="+44">+44</option>
-            <option value="+1">+1</option>
-            <option value="+91">+91</option>
-            <option value="+971">+971</option>
-            <option value="+61">+61</option>
-            <option value="+81">+81</option>
-            <option value="+82">+82</option>
-            <option value="+65">+65</option>
-            <option value="+49">+49</option>
-          </select>
-          <input id="lookup-phone" type="tel" required data-i18n-placeholder="phonePlaceholder" placeholder="077 123 4567" />
-          <button type="submit" class="primary-btn" data-i18n="chatNow">චැට්</button>
-        </div>
-        <div class="field-group">
-          <input id="lookup-name" type="text" maxlength="60" data-i18n-placeholder="namePlaceholder" placeholder="යාළුවාගේ නම (අත්‍යවශ්‍ය නැත)" />
-        </div>
+      <p class="modal-hint" data-i18n="newChatHint">ලෝකයේ ඕනෙම කෙනෙක්ගේ දුරකථන අංකය ගහලා Katha වල ඉන්නවද බලන්න.</p>
+      <form id="lookup-form" class="inline-form">
+        <select id="lookup-country">
+          <option value="+94" selected>+94</option>
+          <option value="+44">+44</option>
+          <option value="+1">+1</option>
+          <option value="+91">+91</option>
+          <option value="+971">+971</option>
+          <option value="+61">+61</option>
+          <option value="+81">+81</option>
+          <option value="+82">+82</option>
+          <option value="+65">+65</option>
+          <option value="+49">+49</option>
+        </select>
+        <input id="lookup-phone" type="tel" required data-i18n-placeholder="phonePlaceholder" placeholder="077 123 4567" />
+        <button type="submit" class="primary-btn" data-i18n="lookupBtn">සොයන්න</button>
       </form>
       <div id="lookup-error" class="form-error hidden"></div>
       <div id="lookup-result" class="lookup-result hidden"></div>
@@ -397,8 +407,8 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./i18n.js"></script>
-  <script src="./p2p-app.js"></script>
+  <script src="./supabase-app.js"></script>
 </body>
 </html>
